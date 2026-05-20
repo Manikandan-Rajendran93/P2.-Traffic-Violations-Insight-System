@@ -19,104 +19,19 @@ st.set_page_config(
     page_icon = "🚦"
 )
 
-st.markdown(
-    """
-    <style>
-    /* Target the main container */
-    .block-container {
-        padding-left: 5rem;
-        padding-right: 5rem;
-        padding-top: 2rem;
-        padding-bottom: 2rem;
-        max-width: 90%; /* Limits the width even in 'wide' mode */
-    }
+def local_css(style):
+    with open("style.css") as f:
+        st.markdown(f'<style>{f.read()}</style>', unsafe_allow_html=True)        
+local_css("style.css")        
 
-    /* Metric Card Styling for Dark Theme */
-    [data-testid="stMetric"] {
-        background-color: #1E293B; /* Deep Slate Blue/Gray */
-        padding: 20px;
-        border-radius: 12px;
-        border-left: 5px solid #3B82F6; /* Bright Blue Accent */
-        box-shadow: 0px 4px 10px rgba(0, 0, 0, 0.3);
-        color: #F8FAFC;
-    }
+st.markdown('<p class="main-header">🚦 TRAFFIC VIOLATIONS INSIGHTS</p>', unsafe_allow_html=True)
 
-    /* Target the paragraph tag inside the metric label div */
-    [data-testid="stMetricLabel"] > div p {
-        font-size: 19px !important;
-        color: #94A3B8 !important; /* Muted gray-blue for labels */
-        line-height: 1.2 !important;
-        margin: 0; /* Remove default paragraph margins to prevent alignment issues */
-    }
-
-    /* Keep your existing div styling for layout */
-    [data-testid="stMetricLabel"] > div {
-        white-space: normal !important;
-        overflow-wrap: break-word !important;
-        min-height: 2.5rem;
-        display: flex;
-        align-items: flex-end;
-    }
-
-
-    /* Target the values inside metrics */
-    [data-testid="stMetricValue"] {
-        color: #FFFFFF !important;
-        font-weight: bold;
-        font-size: 30px;
-    }
-    
-    /* 2. THE DATAFRAME (TABLE) BORDER */
-    /* Adds a subtle 'cage' around your data so it doesn't float */
-    [data-testid="stDataFrame"] {
-        border: 1px solid #475569 !important; /* Muted slate */
-        border-radius: 10px !important;
-        padding: 8px;
-        background-color: #0F172A; /* Slightly darker for contrast */
-    }
-
-    /* 3. TABS BORDER */
-    /* If you use st.tabs, this adds a clean bottom border to the active tab */
-    .stTabs [data-baseweb="tab-list"] {
-        gap: 5px;
-    }
-    .stTabs [data-baseweb="tab"] {
-        border: 1px solid #334155 !important;
-        border-radius: 8px 8px 0px 0px !important;
-        padding: 8px 16px !important;
-        background-color: #1E293B !important;
-    }
-            
-    /* Custom Header for Dark Mode */
-    .main-header {
-        font-size: 40px !important;
-        font-weight: 600;
-        color: #60A5FA; /* Brighter blue for visibility */
-        letter-spacing: 1px;
-        margin-bottom: 20px;
-    }
-    .custom-subheader {
-        font-family: 'Trebuchet MS', sans-serif;
-        color: #60A5FA; /* Streamlit Red or any hex code */
-        font-size: 25px !important;
-        font-weight: bold;
-        border-bottom: 2px solid #f0f2f6; /* Adds a nice underline */
-        padding-bottom: 5px;
-    }
-    .custom-text {
-        color: #94A3B8;
-        font-weight: bold;
-        font-size: 20px !important;
-    }
-    </style>
-    """, unsafe_allow_html=True)
-
-st.markdown('<p class="main-header">TRAFFIC VIOLATIONS INSIGHTS</p>', unsafe_allow_html=True)
-
-tabs = st.tabs(["INSIGHT MATRIX", "INTERACTIVE INSIGHTS", "ANALYTICAL VIEWS"])
+tab_kpi, tab_filters, tab_charts, tab_data = st.tabs(
+    ["INSIGHT MATRIX", "ANALYZE BY FILTERS", "INTERACTIVE INSIGHTS", "ANALYTICAL VIEWS"]
+    )
 
 # 1.KPIs
-with tabs[0]:
+with tab_kpi:
     st.markdown('<p class="custom-subheader">📊 INSIGHT MATRIX</p>', unsafe_allow_html=True)
     st.markdown("<br>", unsafe_allow_html = True)
     df_kpis = get_data("""select 
@@ -158,8 +73,82 @@ with tabs[0]:
     kpi_columns[2].metric(label = "RATE OF PROPERTY DAMAGE", value = f'{round(rate_of_property_damage, 2)} %')
     kpi_columns[3].metric(label = "UNIQUE NO OF VIOLATIONS", value = f'{int(unique_violations)} Nos.')
 
-# 2.VISUALS
-with tabs[1]:
+# 2.FILTERS
+with tab_filters:
+    location_df = get_data("select distinct location from traffic_insights")["location"].tolist()
+    vehicle_category_df = get_data("select distinct vehicle_category from traffic_insights")["vehicle_category"].tolist()
+    gender_df = get_data("select distinct gender from traffic_insights")["gender"].tolist()
+    race_df = get_data("select distinct race from traffic_insights")["race"].tolist()
+    violation_category_df = get_data("select distinct description from traffic_insights")["description"].tolist()
+    dates_df = get_data("""
+        select distinct date(timestamp_of_stop) 
+        as stop_date from traffic_insights 
+        order by stop_date desc""")["stop_date"].tolist()
+    sorted_dates = sorted(dates_df)
+
+    if "status_key" not in st.session_state:
+        st.session_state.status_key = "ALL"
+
+    def clear_filters():
+        st.session_state["location_key"] = "ALL"
+        st.session_state["vehicle_key"] = "ALL"
+        st.session_state["gender_key"] = "ALL"
+        st.session_state["race_key"] = "ALL"
+        st.session_state["description_key"] = "ALL"
+        st.session_state["date_key"] = "ALL"   
+
+    st.markdown('<p class="custom-subheader">🔍 DEEP-DIVE VIOLATION ANALYSIS</p>', unsafe_allow_html=True)
+    st.markdown("<br>", unsafe_allow_html = True)
+    with st.expander("FILTER OPTIONS", expanded = True):
+        filter_col1, filter_col2, filter_col3 = st.columns(3)
+        filter_col4, filter_col5, filter_col6 = st.columns(3)
+        with filter_col1:
+            location = st.selectbox("Location", ["ALL"] + location_df, key = "location_key")
+        with filter_col2:
+            vehicle = st.selectbox("Vehicle_Category", ["ALL"] + vehicle_category_df, key = "vehicle_key")
+        with filter_col3:
+            gender = st.selectbox("Gender", ["ALL"] + gender_df, key = "gender_key")
+        with filter_col4:
+            race = st.selectbox("Race", ["ALL"] + race_df, key = "race_key")
+        with filter_col5:
+            violation = st.selectbox("Violation_Type", ["ALL"] + violation_category_df, key = "description_key")
+        with filter_col6:
+            date = st.selectbox("Date", ["ALL"] + sorted_dates, key = "date_key")
+
+        st.button("🧹 Reset All Filters", on_click = clear_filters, type = "secondary") 
+
+    query = "select * from traffic_insights where 1=1"
+
+    if location != "ALL":
+        query += f" and location = '{location}'"
+
+    if vehicle != "ALL":
+        query += f" and vehicle_category = '{vehicle}'"
+
+    if gender != "ALL":
+        query += f" and gender = '{gender}'"
+
+    if race != "ALL":
+        query += f" and race = '{race}'"
+
+    if violation != "ALL":
+        query += f" and description = '{violation}'"
+
+    if date != "ALL":
+        query += f" and date(timestamp_of_stop) = '{date}'"    
+
+    final_query = query + f" LIMIT 1000"           
+
+    filtered_df = get_data(final_query)
+    st.dataframe(filtered_df, width = "stretch")
+
+    column_d1, = st.columns(1)
+    with column_d1:
+        csv = filtered_df.to_csv(index = False).encode("utf-8")    
+        st.download_button("📥 Export Filtered Results", data=csv, file_name="traffic_violations_log.csv", mime="text/csv")    
+
+# 3.VISUALS
+with tab_charts:
     st.markdown('<p class="custom-subheader">📈 INTERACTIVE INSIGHTS</p>', unsafe_allow_html=True)
     st.markdown("<br>", unsafe_allow_html = True)
 
@@ -328,8 +317,8 @@ with tabs[1]:
         )
         st.plotly_chart(fig_map)
       
-# 3.ANALYTICAL VIEWS        
-with tabs[2]: 
+# 4.ANALYTICAL VIEWS        
+with tab_data: 
     st.markdown('<p class="custom-subheader">📊 ANALYTICAL VIEWS</p>', unsafe_allow_html=True)
     st.markdown("<br>", unsafe_allow_html = True)
     tab1, tab2, tab3, tab4, tab5 = st.tabs([
