@@ -19,8 +19,8 @@ st.set_page_config(
     page_icon = "🚦"
 )
 
-def local_css(style):
-    with open("style.css") as f:
+def local_css(file_name):
+    with open(file_name) as f:
         st.markdown(f'<style>{f.read()}</style>', unsafe_allow_html=True)        
 local_css("style.css")        
 
@@ -57,7 +57,8 @@ with tab_kpi:
         (select 
         (count(distinct case when belts = 0 
         and vehicle_code not in ('01', '19', '28', '29', '30', '27', '09', '25') 
-        then seqid end) * 100.0 / count(distinct seqid)) 
+        then seqid end) * 100.0 / 
+        count(distinct case when vehicle_code not in('01', '19', '28', '29', '30', '27', '09', '25') then seqid end)) 
         from traffic_insights) as belt_non_compliance_rate,
         (select (count(distinct case when personal_injury = 1 then seqid end) * 100.0 / count(distinct seqid)) 
         from traffic_insights) as accident_rate,
@@ -345,7 +346,7 @@ with tab_data:
             count(location) as number_of_violations 
             from traffic_insights 
             group by location 
-            order by number_of_violations 
+            order by number_of_violations
             desc limit 25"""
         )
         st.markdown('<p class="custom-text">LOCATIONS WITH HIGH VIOLATIONS FREQUENCY</p>', unsafe_allow_html=True)
